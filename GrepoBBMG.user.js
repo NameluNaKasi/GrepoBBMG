@@ -1,8 +1,9 @@
 // ==UserScript==
 // @name GrepoBBMG
 // @namespace GrepoBBMG
-// @version 1.79
+// @version 1.80
 // @description Vojenský přehled, BB export a odpočet zemědělských vesnic pro Grepolis.
+// @icon https://raw.githubusercontent.com/NameluNaKasi/GrepoBBMG/main/icon.png
 // @match https://*.grepolis.com/game*
 // @updateURL https://raw.githubusercontent.com/NameluNaKasi/GrepoBBMG/main/GrepoBBMG.user.js
 // @downloadURL https://raw.githubusercontent.com/NameluNaKasi/GrepoBBMG/main/GrepoBBMG.user.js
