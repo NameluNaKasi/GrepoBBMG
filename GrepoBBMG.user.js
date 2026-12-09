@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name GrepoBBMG
 // @namespace GrepoBBMG
-// @version 1.80
-// @description Vojenský přehled, BB export a odpočet zemědělských vesnic pro Grepolis.
+// @version 1.81
 // @icon https://raw.githubusercontent.com/NameluNaKasi/GrepoBBMG/main/icon.png
+// @description Vojenský přehled, BB export a odpočet zemědělských vesnic pro Grepolis.
 // @match https://*.grepolis.com/game*
 // @updateURL https://raw.githubusercontent.com/NameluNaKasi/GrepoBBMG/main/GrepoBBMG.user.js
 // @downloadURL https://raw.githubusercontent.com/NameluNaKasi/GrepoBBMG/main/GrepoBBMG.user.js
@@ -206,6 +206,21 @@ passiveDisplay();
     panel.addEventListener('lostpointercapture',end);
   }
   // BB export: současně je otevřený pouze jeden náhled.
+  const BB_LIMITS=Object.freeze({chars:30000,breaks:95,brackets:480});
+  function splitBB(header,lines){
+    const fits=s=>s.length<=BB_LIMITS.chars && (s.match(/\n/g)||[]).length<=BB_LIMITS.breaks && (s.match(/\[/g)||[]).length<=BB_LIMITS.brackets;
+    const chunks=[];let chunk=header, hasLine=false;
+    for(const line of lines){
+      if(!fits(chunk+'\n'+line)){
+        if(!hasLine)throw Error('BB řádek překračuje limit exportu.');
+        chunks.push(chunk);chunk=header+' – pokračování';hasLine=false;
+      }
+      if(!fits(chunk+'\n'+line))throw Error('BB řádek překračuje limit exportu.');
+      chunk+='\n'+line;hasLine=true;
+    }
+    if(hasLine||!chunks.length)chunks.push(chunk);
+    return chunks;
+  }
   let activeBBExport=null;
   function closeBBExport(){if(activeBBExport){activeBBExport();activeBBExport=null;}}
   function GrepoBBExport(chunks, onOpen, label="BB kód", compact=false, baseWidth=75) {
@@ -376,9 +391,7 @@ passiveDisplay();
       starts.push(lines.length);
       sectionNodes.forEach((node,i)=>{
         const header=Core.bb.town(currentId);
-        const chunks=[];let chunk=header;
-        for(const line of lines.slice(starts[i],starts[i+1])){if(chunk.length+1+line.length>7500){chunks.push(chunk);chunk=header+' – pokračování';}chunk+='\n'+line;}
-        chunks.push(chunk);
+        const chunks=splitBB(header,lines.slice(starts[i],starts[i+1]));
         const control=GrepoBBExport(chunks);
         const bar=control.firstChild, preview=control.lastChild;
         const rows=node.querySelectorAll('.grepobbmg-unit-row');
@@ -399,9 +412,7 @@ passiveDisplay();
       panel.style.left=Math.max(0,Math.min(rect.left,innerWidth-panel.offsetWidth))+'px';
       panel.style.top=Math.max(0,Math.min(rect.top,innerHeight-panel.offsetHeight))+'px';
       const header=Core.bb.town(currentId);
-      parts=[];let chunk=header;
-      for(const line of lines){if(chunk.length+1+line.length>7500){parts.push(chunk);chunk=header+' – pokračování';}chunk+='\n'+line;}
-      parts.push(chunk);
+      parts=splitBB(header,lines);
     }
 
     let generation=0, lastTown=null;
@@ -448,7 +459,7 @@ passiveDisplay();
       const supportCode=failures.length || !players.size ? '' : Core.bb.town(currentId)+'\n\n'+[...players.values()].sort((a,b)=>a.localeCompare(b,'cs')).map(n=>Core.bb.player(n)).join('\n');
       status.textContent=failures.length ? 'Načtení podpor selhalo.' : (worldError?'Aliance se nepodařilo načíst.':'');
       status.style.display=status.textContent?'':'none';
-      if(!failures.length){if(supportCode)topExport([supportCode],'Seznam hráčů');if(parts.length)topExport(parts,'BB kód vše',true);}
+      if(!failures.length){if(supportCode)topExport(splitBB(Core.bb.town(currentId),supportCode.split('\n').slice(1)),'Seznam hráčů');if(parts.length)topExport(parts,'BB kód vše',true);}
       if(failures.length){military.textContent='Načtení dat selhalo.';}
 
     } finally {}
